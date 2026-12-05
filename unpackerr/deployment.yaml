@@ -28,11 +28,17 @@ spec:
         volumeMounts:
         - mountPath: /data/downloads
           name: downloads
+        - mountPath: /data/downloads/complete/anime-sonarr
+          name: downloads-anime
       volumes:
         - name: downloads
           nfs:
             server: 10.0.0.100
             path: /volume1/media/downloads
+        - name: downloads-anime
+          nfs:
+            server: 10.0.0.111
+            path: /volume1/media/downloads/complete/anime-sonarr
       securityContext:
         runAsUser: 1024
         runAsGroup: 100

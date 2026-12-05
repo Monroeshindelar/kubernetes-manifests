@@ -25,3 +25,30 @@ spec:
           port: 8989
   tls:
     certResolver: porkbun
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: sonarr-anime
+  namespace: servarr
+  labels:
+    app.kubernetes.io/instance: traefik-networking
+    app.kubernetes.io/name: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`sonarr-anime.monroe.gg`)
+      priority: 10
+      services:
+        - name: sonarr-anime
+          port: 8787
+    - kind: Rule
+      match: Host(`sonarr-anime.monroeshindelar.com`)
+      priority: 10
+      services:
+        - name: sonarr-anime
+          port: 8787
+  tls:
+    certResolver: porkbun

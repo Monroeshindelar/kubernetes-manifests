@@ -12,4 +12,5 @@ data:
   TZ: America/Los_Angeles
   UN_LOG_FILE: /data/downloads/unpackerr.log
   UN_SONARR_0_URL: https://sonarr.monroe.gg
+  UN_SONARR_1_URL: https://sonarr-anime.monroe.gg
   UN_RADARR_0_URL: http://radarr.monroe.gg

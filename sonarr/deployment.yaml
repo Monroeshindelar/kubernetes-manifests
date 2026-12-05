@@ -39,3 +39,44 @@ spec:
           nfs:
             server: 10.0.0.100
             path: /volume1/media
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: sonarr-anime
+  name: sonarr-anime
+  namespace: servarr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: sonarr-anime
+  template:
+    metadata:
+      labels:
+        app: sonarr-anime
+    spec:
+      containers:
+      - envFrom:
+        - configMapRef:
+            name: sonarr-anime-cm
+        image: lscr.io/linuxserver/sonarr:latest
+        imagePullPolicy: Always
+        name: sonarr-anime
+        ports:
+        - containerPort: 8787
+          protocol: TCP
+        volumeMounts:
+        - mountPath: /config
+          name: sonarr-anime-config
+        - mountPath: /data
+          name: media
+      volumes:
+        - persistentVolumeClaim:
+            claimName: sonarr-anime
+          name: sonarr-anime-config
+        - name: media
+          nfs:
+            server: 10.0.0.111
+            path: /volume1/media

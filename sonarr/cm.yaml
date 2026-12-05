@@ -10,3 +10,16 @@ data:
   PUID: "1024"
   PGID: "1000"
   TZ: America/Los_Angeles
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: sonarr-anime
+  name: sonarr-anime-cm
+  namespace: servarr
+data:
+  PUID: "1024"
+  PGID: "1000"
+  SONARR__SERVER__PORT: "8787"
+  TZ: America/Los_Angeles
