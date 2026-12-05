@@ -18,7 +18,7 @@ spec:
       ref: git
   destination:
     server: "https://kubernetes.default.svc"
-    namespace: metrics-server
+    namespace: kube-system
   syncPolicy:
     automated:
       prune: true

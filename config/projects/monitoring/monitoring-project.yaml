@@ -19,7 +19,7 @@ spec:
   - namespace: teslamate
     server: https://kubernetes.default.svc
     name: in-cluster
-  - namespace: metrics-server
+  - namespace: kube-system
     server: https://kubernetes.default.svc
     name: in-cluster
   # Allow manifests to deploy from any Git repos
