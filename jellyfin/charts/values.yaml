@@ -57,7 +57,7 @@ securityContext:
   # runAsUser: 1000
 
 # -- Define a custom runtimeClassName for the pod.
-runtimeClassName: ''
+runtimeClassName: 'nvidia'
 
 # -- Deployment strategy configuration. See `kubectl explain deployment.spec.strategy`.
 deploymentStrategy:
@@ -107,13 +107,9 @@ ingress:
   #      - chart-example.local
 
 # -- Resource requests and limits for the Jellyfin container.
-resources: {}
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
+resources:
+  limits:
+    nvidia.com/gpu: 1
 
 # -- Configure liveness probe for Jellyfin.
 livenessProbe:
@@ -147,27 +143,6 @@ volumes:
   - name: hwa
     hostPath:
       path: /dev/dri
-  - name: nvidia-caps
-    hostPath:
-      path: /dev/nvidia-caps
-  - name: nvidia0
-    hostPath:
-      path: /dev/nvidia0
-  - name: nvidiactl
-    hostPath:
-      path: /dev/nvidiactl
-  - name: nvidia-modeset
-    hostPath:
-      path: /dev/nvidia-modeset
-  - name: nvidia-uvm
-    hostPath:
-      path: /dev/nvidia-uvm
-  - name: nvidia-uvm-tools
-    hostPath:
-      path: /dev/nvidia-uvm-tools
-  - name: drivers
-    hostPath:
-      path: /usr/lib/x86_64-linux-gnu
 
 
 # -- Additional volume mounts for the Jellyfin container.
@@ -178,20 +153,6 @@ volumeMounts:
     mountPath: /dev/dri
   - name: cache
     mountPath: /cache
-  - name: nvidia-caps
-    mountPath: /dev/nvidia-caps
-  - name: nvidia0
-    mountPath: /dev/nvidia0
-  - name: nvidiactl
-    mountPath: /dev/nvidiactl
-  - name: nvidia-modeset
-    mountPath: /dev/nvidia-modeset
-  - name: nvidia-uvm
-    mountPath: /dev/nvidia-uvm
-  - name: nvidia-uvm-tools
-    mountPath: /dev/nvidia-uvm-tools
-  - name: drivers
-    mountPath: /usr/lib/x86_64-linux-gnu
 
 
 # -- Node selector for pod scheduling.
