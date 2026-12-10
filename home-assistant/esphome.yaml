@@ -1,0 +1,124 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: esphome
+  name: esphome-cm
+  namespace: homeassistant
+data:
+  TZ: America/Los_Angeles
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: esphome
+  name: esphome
+  namespace: homeassistant
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: esphome
+  template:
+    metadata:
+      labels:
+        app: esphome
+    spec:
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+      containers:
+        - image: ghcr.io/esphome/esphome
+          imagePullPolicy: Always
+          name: esphome
+          envFrom:
+            - configMapRef:
+                name: esphome-cm
+            - secretRef:
+                name: esphome-secret
+          ports:
+            - containerPort: 6052
+              name: http
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+          volumeMounts:
+            - mountPath: /config
+              name: esphome-config
+            - mountPath: /etc/localtime
+              name: localtime
+              readOnly: true
+      volumes:
+        - persistentVolumeClaim:
+            claimName: esphome
+          name: esphome-config
+        - hostPath:
+            path: /etc/localtime
+          name: localtime
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  annotations:
+    kubernetes.io/ingress.class: traefik
+  name: esphome
+  namespace: homeassistant
+  labels:
+    app.kubernetes.io/name: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`esphome.monroe.gg`)
+      priority: 10
+      services:
+        - kind: Service
+          name: esphome
+          namespace: homeassistant
+          port: 6052
+  tls:
+    certResolver: porkbun
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: esphome
+  name: esphome
+  namespace: homeassistant
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 15Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: esphome
+  name: esphome
+  namespace: homeassistant
+spec:
+  type: ClusterIP
+  selector:
+    app: esphome
+  ports:
+    - name: web
+      port: 6052
+      targetPort: 6052

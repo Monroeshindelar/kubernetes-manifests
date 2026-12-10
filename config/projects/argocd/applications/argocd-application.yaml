@@ -8,7 +8,7 @@ spec:
   sources:
     - chart: argo-cd
       repoURL: https://argoproj.github.io/argo-helm
-      targetRevision: 9.1.7
+      targetRevision: 9.4.15
       helm:
         valueFiles:
           - $git/argocd/charts/values.yaml

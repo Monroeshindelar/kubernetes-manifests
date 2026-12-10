@@ -10,6 +10,11 @@ data:
   PUID: "1024"
   PGID: "1000"
   TZ: America/Los_Angeles
+  SONARR__POSTGRES__HOST: servarr-postgres
+  SONARR__POSTGRES__PORT: "5432"
+  SONARR__POSTGRES__USER: postgres
+  SONARR__POSTGRES__MAINDB: sonarr_main
+  SONARR__POSTGRES__LOGDB: sonarr_log
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -23,3 +28,8 @@ data:
   PGID: "1000"
   SONARR__SERVER__PORT: "8787"
   TZ: America/Los_Angeles
+  SONARR__POSTGRES__HOST: servarr-postgres
+  SONARR__POSTGRES__PORT: "5432"
+  SONARR__POSTGRES__USER: postgres
+  SONARR__POSTGRES__MAINDB: sonarr_anime_main
+  SONARR__POSTGRES__LOGDB: sonarr_anime_log

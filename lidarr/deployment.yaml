@@ -7,7 +7,7 @@ metadata:
   name: lidarr
   namespace: servarr
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: lidarr
@@ -16,6 +16,15 @@ spec:
       labels:
         app: lidarr
     spec:
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
       containers:
       - envFrom:
         - configMapRef:

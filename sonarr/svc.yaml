@@ -8,7 +8,7 @@ metadata:
   namespace: servarr
 spec:
   ports:
-    - name: "web"
+    - name: web
       port: 8989
       targetPort: 8989
   selector:
@@ -24,7 +24,7 @@ metadata:
   namespace: servarr
 spec:
   ports:
-    - name: "web"
+    - name: web
       port: 8787
       targetPort: 8787
   selector:

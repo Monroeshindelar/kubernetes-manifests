@@ -1,0 +1,145 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: servarr-postgres
+  name: servarr-postgres
+  namespace: servarr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: servarr-postgres
+  name: servarr-postgres-init-cm
+  namespace: servarr
+data:
+  init.sql: |
+    CREATE DATABASE sonarr_main;
+    CREATE DATABASE sonarr_log;
+    CREATE DATABASE sonarr_anime_main;
+    CREATE DATABASE sonarr_anime_log;
+    CREATE DATABASE radarr_main;
+    CREATE DATABASE radarr_log;
+    CREATE DATABASE prowlarr_main;
+    CREATE DATABASE prowlarr_log;
+    CREATE DATABASE lidarr_main;
+    CREATE DATABASE lidarr_log;
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: servarr-postgres
+  name: servarr-postgres-cm
+  namespace: servarr
+data:
+  POSTGRES_DB: postgres
+  POSTGRES_USER: postgres
+  PGDATA: /var/lib/postgresql/data/pgdata
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: servarr-postgres
+  name: servarr-postgres
+  namespace: servarr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: servarr-postgres
+  template:
+    metadata:
+      labels:
+        app: servarr-postgres
+    spec:
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        runAsUser: 999
+        runAsGroup: 999
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+      containers:
+        - name: postgres
+          image: postgres:17-trixie
+          imagePullPolicy: IfNotPresent
+          args:
+            - postgres
+          ports:
+            - containerPort: 5432
+              name: postgres
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: servarr-postgres-cm
+            - secretRef:
+                name: servarr-postgres-secret
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data
+              name: data
+            - mountPath: /docker-entrypoint-initdb.d/init.sql
+              name: init-sql
+              subPath: init.sql
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: servarr-postgres
+        - name: init-sql
+          configMap:
+            name: servarr-postgres-init-cm
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: servarr-postgres
+  name: servarr-postgres
+  namespace: servarr
+spec:
+  type: LoadBalancer
+  selector:
+    app: servarr-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

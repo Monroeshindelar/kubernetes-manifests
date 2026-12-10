@@ -70,8 +70,38 @@ spec:
               name: cs2-server-datadir
             - mountPath: /home/steam/addons
               name: cs2-addons
+        - image: curlimages/curl:8.11.1
+          name: cs2-updater
+          command: ["/bin/sh", "/scripts/updater.sh"]
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          securityContext:
+            runAsUser: 1027
+            runAsGroup: 100
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              memory: "16Mi"
+              cpu: "10m"
+          volumeMounts:
+            - mountPath: /home/steam/cs2-dedicated/
+              name: cs2-server-datadir
+              readOnly: true
+            - mountPath: /scripts
+              name: cs2-updater-script
+      serviceAccountName: cs2-updater
       restartPolicy: Always
       volumes:
+        - name: cs2-updater-script
+          configMap:
+            name: cs2-updater-script
         - name: cs2-server-datadir
           persistentVolumeClaim:
             claimName: cs2-server

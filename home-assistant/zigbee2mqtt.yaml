@@ -1,0 +1,128 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: zigbee2mqtt
+  name: zigbee2mqtt-cm
+  namespace: homeassistant
+data:
+  TZ: America/Los_Angeles
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: zigbee2mqtt
+  name: zigbee2mqtt
+  namespace: homeassistant
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zigbee2mqtt
+  template:
+    metadata:
+      labels:
+        app: zigbee2mqtt
+    spec:
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+      initContainers:
+        - name: wait-for-mosquitto
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "until nc -z -w 2 mosquitto 1883; do echo 'Waiting for Mosquitto...'; sleep 3; done"
+      containers:
+        - image: ghcr.io/koenkk/zigbee2mqtt
+          imagePullPolicy: Always
+          name: zigbee2mqtt
+          envFrom:
+            - configMapRef:
+                name: zigbee2mqtt-cm
+          ports:
+            - containerPort: 8080
+              name: http
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+          volumeMounts:
+            - mountPath: /app/data
+              name: zigbee2mqtt-data
+            - mountPath: /run/udev
+              name: udev
+              readOnly: true
+      volumes:
+        - persistentVolumeClaim:
+            claimName: zigbee2mqtt
+          name: zigbee2mqtt-data
+        - hostPath:
+            path: /run/udev
+          name: udev
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  annotations:
+    kubernetes.io/ingress.class: traefik
+  name: zigbee2mqtt
+  namespace: homeassistant
+  labels:
+    app.kubernetes.io/name: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`z2m.monroe.gg`)
+      priority: 10
+      services:
+        - kind: Service
+          name: zigbee2mqtt
+          namespace: homeassistant
+          port: 8080
+  tls:
+    certResolver: porkbun
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: zigbee2mqtt
+  name: zigbee2mqtt
+  namespace: homeassistant
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 15Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: zigbee2mqtt
+  name: zigbee2mqtt
+  namespace: homeassistant
+spec:
+  type: ClusterIP
+  selector:
+    app: zigbee2mqtt
+  ports:
+    - name: web
+      port: 8080
+      targetPort: 8080

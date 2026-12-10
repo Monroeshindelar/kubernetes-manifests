@@ -1,0 +1,95 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: matter-server
+  name: matter-server
+  namespace: homeassistant
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: matter-server
+  template:
+    metadata:
+      labels:
+        app: matter-server
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+      containers:
+        - image: ghcr.io/matter-js/python-matter-server:stable
+          imagePullPolicy: Always
+          name: matter-server
+          ports:
+            - containerPort: 5580
+              name: matter
+              protocol: TCP
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "250m"
+          volumeMounts:
+            - mountPath: /data
+              name: matter-server-data
+            - mountPath: /run/dbus
+              name: dbus
+              readOnly: true
+          securityContext:
+            appArmorProfile:
+              type: Unconfined
+            capabilities:
+              add:
+                - NET_ADMIN
+                - NET_RAW
+      volumes:
+        - persistentVolumeClaim:
+            claimName: matter-server
+          name: matter-server-data
+        - hostPath:
+            path: /run/dbus
+          name: dbus
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: matter-server
+  name: matter-server
+  namespace: homeassistant
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: matter-server
+  name: matter-server
+  namespace: homeassistant
+spec:
+  type: ClusterIP
+  selector:
+    app: matter-server
+  ports:
+    - name: matter
+      port: 5580
+      targetPort: 5580

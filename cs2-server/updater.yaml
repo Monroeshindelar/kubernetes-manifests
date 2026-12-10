@@ -1,0 +1,90 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    app: cs2-server
+  name: cs2-updater
+  namespace: cs2-server
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  labels:
+    app: cs2-server
+  name: cs2-updater
+  namespace: cs2-server
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  labels:
+    app: cs2-server
+  name: cs2-updater
+  namespace: cs2-server
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cs2-updater
+subjects:
+  - kind: ServiceAccount
+    name: cs2-updater
+    namespace: cs2-server
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: cs2-server
+  name: cs2-updater-script
+  namespace: cs2-server
+data:
+  updater.sh: |
+    #!/bin/sh
+    # Polls the Steam UpToDateCheck API for the installed CS2 version and deletes
+    # this pod when an update is available. The cs2 image runs steamcmd on startup,
+    # so the replacement pod installs the update before the server starts.
+    APP_ID=730
+    STEAM_INF=/home/steam/cs2-dedicated/game/csgo/steam.inf
+    API="https://api.steampowered.com/ISteamApps/UpToDateCheck/v1/"
+    SA=/var/run/secrets/kubernetes.io/serviceaccount
+
+    # Grace period after (re)start so the server can finish its own update first
+    # and a lagging Steam CDN can't cause a tight restart loop.
+    sleep "${STARTUP_GRACE_SECONDS:-900}"
+
+    failures=0
+    while true; do
+      if [ ! -f "$STEAM_INF" ]; then
+        echo "waiting for $STEAM_INF"
+        sleep 60
+        continue
+      fi
+
+      version=$(sed -n 's/^PatchVersion=//p' "$STEAM_INF" | tr -d '\r\n')
+      resp=$(curl -fsS --max-time 20 "${API}?appid=${APP_ID}&version=${version}") || resp=""
+
+      if echo "$resp" | grep -Eq '"success": *true' && echo "$resp" | grep -Eq '"up_to_date": *false'; then
+        failures=$((failures + 1))
+        echo "update available (installed $version): $resp [check $failures/2]"
+        # Require two consecutive positives to avoid acting on a transient response.
+        if [ "$failures" -ge 2 ]; then
+          echo "deleting pod $POD_NAME to apply update"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -X DELETE \
+            --cacert "$SA/ca.crt" \
+            -H "Authorization: Bearer $(cat $SA/token)" \
+            "https://kubernetes.default.svc/api/v1/namespaces/${POD_NAMESPACE}/pods/${POD_NAME}")
+          echo "delete returned HTTP $code"
+          sleep 300
+        fi
+      else
+        [ -n "$resp" ] && echo "up to date (installed $version)" || echo "steam api check failed"
+        failures=0
+      fi
+
+      sleep "${CHECK_INTERVAL_SECONDS:-300}"
+    done

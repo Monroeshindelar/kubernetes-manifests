@@ -7,6 +7,9 @@ metadata:
   name: radarr-cm
   namespace: servarr
 data:
-  PUID: "1024"
-  PGID: "1000"
   TZ: America/Los_Angeles
+  RADARR__POSTGRES__HOST: servarr-postgres
+  RADARR__POSTGRES__PORT: "5432"
+  RADARR__POSTGRES__USER: postgres
+  RADARR__POSTGRES__MAINDB: radarr_main
+  RADARR__POSTGRES__LOGDB: radarr_log

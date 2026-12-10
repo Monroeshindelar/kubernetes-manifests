@@ -50,7 +50,7 @@ image:
 
 ## @param replicas Number of deployment replicas
 ##
-replicas: 1
+replicas: 2
 
 ## @param fullnameOverride String to override the application name.
 ##
@@ -110,7 +110,15 @@ affinity: {}
 ## @param tolerations Tolerations for pod assignment
 ## Ref: https://kubernetes.io/docs/concepts/configuration/taint-and-toleration/
 ##
-tolerations: []
+tolerations:
+  - key: "node.kubernetes.io/not-ready"
+    operator: "Exists"
+    effect: "NoExecute"
+    tolerationSeconds: 15
+  - key: "node.kubernetes.io/unreachable"
+    operator: "Exists"
+    effect: "NoExecute"
+    tolerationSeconds: 15
 
 ## @param priorityClassName Assign a priority class to pods
 ## Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/
@@ -329,28 +337,28 @@ database:
   ## @param database.type Database type, either mysql or postgresql
   ## Default is a sqlite database.
   ##
-  type: "default"
+  type: "postgresql"
   ## @param database.host Database hostname or IP address
   ##
-  host: ""
+  host: "vaultwarden-postgres"
   ## @param database.port Database port
   ## Default for MySQL is 3306, default for PostgreSQL is 5432
-  port: ""
+  port: "5432"
   ## @param database.username Database username
   ##
-  username: ""
+  username: "vaultwarden"
   ## @param database.password Database password
   ##
   password: ""
   ## @param database.dbName Database name
   ##
-  dbName: ""
+  dbName: "vaultwarden"
   ## @param database.uriOverride Manually specify the DB connection string
   ##
   uriOverride: ""
   ## @param database.existingSecret Name of an existing secret containing either a single key with the database uri, or a separate key for username and password
   ##
-  existingSecret: ""
+  existingSecret: "vaultwarden-db-secret"
   ## @param database.existingSecretKey Key in the existing secret
   ##
   existingSecretKey: ""

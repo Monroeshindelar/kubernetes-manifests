@@ -1,62 +1,79 @@
-# ---
-# apiVersion: apps/v1
-# kind: Deployment
-# metadata:
-#   labels:
-#     app: immich-psql
-#   name: immich-psql
-#   namespace: immich
-# spec:
-#   replicas: 1
-#   selector:
-#     matchLabels:
-#       app: immich-psql
-#   template:
-#     metadata:
-#       labels:
-#         app: immich-psql
-#     spec:
-#       containers:
-#       - envFrom:
-#         - configMapRef:
-#             name: immich-psql-cm
-#         - secretRef:
-#             name: immich-psql-secret
-#         image: ghcr.io/tensorchord/cloudnative-vectorchord:17.7
-#         imagePullPolicy: IfNotPresent
-#         name: immich-psql
-#         ports:
-#         - containerPort: 5432
-#           protocol: TCP
-#         volumeMounts:
-#         - mountPath: /var/lib/postgresql/data
-#           subPath: data
-#           name: immich-psql-data
-#       volumes:
-#       - persistentVolumeClaim:
-#           claimName: immich-psql
-#         name: immich-psql-data
 ---
-apiVersion: postgresql.cnpg.io/v1
-kind: Cluster
+apiVersion: apps/v1
+kind: Deployment
 metadata:
-  name: immich-database
+  labels:
+    app: immich-psql
+  name: immich-psql
+  namespace: immich
 spec:
-  instances: 1
-
-  storage:
-    size: 1Gi
-
-  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:16.9-0.4.3
-
-  postgresql:
-    shared_preload_libraries:
-      - "vchord.so"
-
-  bootstrap:
-    initdb:
-      # TODO: Use managed extensions (pg 18)
-      postInitApplicationSQL:
-        # Commands based on: https://immich.app/docs/administration/postgres-standalone/#without-superuser-permission
-        - CREATE EXTENSION vchord CASCADE;
-        - CREATE EXTENSION earthdistance CASCADE;
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: immich-psql
+  template:
+    metadata:
+      labels:
+        app: immich-psql
+    spec:
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        runAsUser: 999
+        runAsGroup: 999
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+      containers:
+        - name: immich-psql
+          # Postgres with VectorChord, as used by the official Immich docker-compose
+          image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - postgres
+            - -c
+            - shared_preload_libraries=vchord.so
+          ports:
+            - containerPort: 5432
+              name: postgres
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: immich-psql-cm
+            - secretRef:
+                name: immich-psql-secret
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data
+              name: immich-psql-data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: 2000m
+              memory: 2Gi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "immich", "-d", "immich"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "immich", "-d", "immich"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: immich-psql-data
+          persistentVolumeClaim:
+            claimName: immich-psql

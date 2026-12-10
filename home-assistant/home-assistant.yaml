@@ -1,0 +1,184 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: homeassistant
+  name: homeassistant-cm
+  namespace: homeassistant
+data:
+  TZ: America/Los_Angeles
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: homeassistant
+  name: code-server-cm
+  namespace: homeassistant
+data:
+  TZ: America/Los_Angeles
+  PGID: "0"
+  PUID: "0"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: homeassistant
+  name: homeassistant
+  namespace: homeassistant
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: homeassistant
+  template:
+    metadata:
+      labels:
+        app: homeassistant
+    spec:
+      hostNetwork: true # Enable host network mode for mDNS / SSDP discovery.
+      dnsPolicy: ClusterFirstWithHostNet # Ensure the pod can resolve domain names in the cluster.
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+      containers:
+        - image: ghcr.io/home-assistant/home-assistant:stable
+          imagePullPolicy: Always
+          name: homeassistant
+          envFrom:
+            - configMapRef:
+                name: homeassistant-cm
+          ports:
+            - containerPort: 8123
+              protocol: TCP
+          resources:
+            requests:
+              memory: "4Gi"
+              cpu: "1000m"
+            limits:
+              memory: "6Gi"
+              cpu: "2000m"
+          volumeMounts:
+            - mountPath: /config
+              name: homeassistant-config
+            - mountPath: /etc/localtime
+              name: localtime
+              readOnly: true
+            - mountPath: /run/dbus
+              name: dbus
+              readOnly: true
+          securityContext:
+            capabilities:
+              add:
+                - NET_ADMIN
+                - NET_RAW
+        - image: lscr.io/linuxserver/code-server:latest
+          imagePullPolicy: Always
+          name: code-server
+          ports:
+            - containerPort: 8443
+          envFrom:
+            - secretRef:
+                name: code-server-secret
+            - configMapRef:
+                name: code-server-cm
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+          volumeMounts:
+            - mountPath: /home/coder/home-assistant
+              name: homeassistant-config
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+      volumes:
+        - persistentVolumeClaim:
+            claimName: homeassistant
+          name: homeassistant-config
+        - hostPath:
+            path: /etc/localtime
+          name: localtime
+        - hostPath:
+            path: /run/dbus
+          name: dbus
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  annotations:
+    kubernetes.io/ingress.class: traefik
+  name: homeassistant
+  namespace: homeassistant
+  labels:
+    app.kubernetes.io/name: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`homeassistant.monroe.gg`)
+      priority: 10
+      services:
+        - kind: Service
+          name: homeassistant
+          namespace: homeassistant
+          port: 8123
+    - kind: Rule
+      match: Host(`ha-code.monroe.gg`)
+      priority: 10
+      services:
+        - kind: Service
+          name: homeassistant
+          namespace: homeassistant
+          port: 8443
+  tls:
+    certResolver: porkbun
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: homeassistant
+  name: homeassistant
+  namespace: homeassistant
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 25Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: homeassistant
+  name: homeassistant
+  namespace: homeassistant
+spec:
+  type: LoadBalancer
+  selector:
+    app: homeassistant
+  ports:
+    - name: web
+      port: 8123
+      targetPort: 8123
+    - name: code-server
+      port: 8443
+      targetPort: 8443

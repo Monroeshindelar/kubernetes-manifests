@@ -10,3 +10,9 @@ data:
   PUID: "1024"
   PGID: "1000"
   TZ: America/Los_Angeles
+  LIDARR__POSTGRES__HOST: servarr-postgres
+  LIDARR__POSTGRES__PORT: "5432"
+  LIDARR__POSTGRES__USER: postgres
+  LIDARR__POSTGRES__PASSWORD: servarr_postgres_password
+  LIDARR__POSTGRES__MAINDB: lidarr_main
+  LIDARR__POSTGRES__LOGDB: lidarr_log
