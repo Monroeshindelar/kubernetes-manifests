@@ -1,0 +1,167 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: radarr
+  name: radarr-cm
+  namespace: servarr
+data:
+  TZ: America/Los_Angeles
+  RADARR__POSTGRES__HOST: servarr-postgres
+  RADARR__POSTGRES__PORT: "5432"
+  RADARR__POSTGRES__USER: postgres
+  RADARR__POSTGRES__MAINDB: radarr_main
+  RADARR__POSTGRES__LOGDB: radarr_log
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: radarr
+  name: radarr
+  namespace: servarr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: radarr
+  template:
+    metadata:
+      labels:
+        app: radarr
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1024
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+      containers:
+      - envFrom:
+        - configMapRef:
+            name: radarr-cm
+        - secretRef:
+            name: radarr-secret
+        image: ghcr.io/home-operations/radarr:rolling
+        imagePullPolicy: Always
+        name: radarr
+        ports:
+        - name: web
+          containerPort: 7878
+          protocol: TCP
+        startupProbe:
+          httpGet:
+            path: /ping
+            port: web
+          periodSeconds: 5
+          failureThreshold: 24
+        livenessProbe:
+          httpGet:
+            path: /ping
+            port: web
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ping
+            port: web
+          periodSeconds: 10
+          timeoutSeconds: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 2Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - mountPath: /config
+          name: radarr-config
+        - mountPath: /data
+          name: media
+        - mountPath: /tmp
+          name: tmp
+      volumes:
+        - persistentVolumeClaim:
+            claimName: radarr
+          name: radarr-config
+        - name: media
+          nfs:
+            server: 10.0.0.100
+            path: /volume1/media
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  annotations:
+    kubernetes.io/ingress.class: traefik
+  name: radarr
+  namespace: servarr
+  labels:
+    app.kubernetes.io/name: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`radarr.monroe.gg`)
+      priority: 10
+      services:
+        - kind: Service
+          name: radarr
+          namespace: servarr
+          port: 7878
+  tls:
+    certResolver: porkbun
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: radarr
+  name: radarr
+  namespace: servarr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 50Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: radarr
+  name: radarr
+  namespace: servarr
+spec:
+  ports:
+    - name: web
+      port: 7878
+      targetPort: 7878
+  selector:
+    app: radarr
+  type: LoadBalancer
