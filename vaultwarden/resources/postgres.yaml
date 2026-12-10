@@ -1,0 +1,172 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: vaultwarden-postgres
+  name: vaultwarden-postgres
+  namespace: vaultwarden
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: vaultwarden-postgres
+  name: vaultwarden-postgres-cm
+  namespace: vaultwarden
+data:
+  POSTGRES_DB: vaultwarden
+  POSTGRES_USER: vaultwarden
+  PGDATA: /var/lib/postgresql/data/pgdata
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  labels:
+    app: vaultwarden-postgres-backup
+  name: vaultwarden-postgres-backup
+  namespace: vaultwarden
+spec:
+  schedule: "0 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: vaultwarden-postgres-backup
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: postgres:17-trixie
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: PGHOST
+                  value: vaultwarden-postgres
+                - name: PGUSER
+                  value: vaultwarden
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: vaultwarden-db-secret
+                      key: POSTGRES_PASSWORD
+              command:
+                - bash
+                - -c
+                - |
+                  set -euo pipefail
+                  f=/backups/vaultwarden-postgres-$(date +%F-%H%M).sql.gz
+                  pg_dumpall | gzip > "$f.tmp"
+                  mv "$f.tmp" "$f"
+                  find /backups -name '*.sql.gz' -mtime +14 -delete
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              nfs:
+                server: 10.0.0.111
+                path: /volume1/backup/postgres/vaultwarden-postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: vaultwarden-postgres
+  name: vaultwarden-postgres
+  namespace: vaultwarden
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: vaultwarden-postgres
+  template:
+    metadata:
+      labels:
+        app: vaultwarden-postgres
+    spec:
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        runAsUser: 999
+        runAsGroup: 999
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+      containers:
+        - name: postgres
+          image: postgres:17-trixie
+          imagePullPolicy: IfNotPresent
+          args:
+            - postgres
+          ports:
+            - containerPort: 5432
+              name: postgres
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: vaultwarden-postgres-cm
+            - secretRef:
+                name: vaultwarden-db-secret
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data
+              name: data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "vaultwarden", "-d", "vaultwarden"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "vaultwarden", "-d", "vaultwarden"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: vaultwarden-postgres
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: vaultwarden-postgres
+  name: vaultwarden-postgres
+  namespace: vaultwarden
+spec:
+  type: ClusterIP
+  selector:
+    app: vaultwarden-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
