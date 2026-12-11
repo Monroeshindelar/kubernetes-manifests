@@ -61,7 +61,7 @@ runtimeClassName: 'nvidia'
 
 # -- Deployment strategy configuration. See `kubectl explain deployment.spec.strategy`.
 deploymentStrategy:
-  type: RollingUpdate
+  type: Recreate
 
 service:
   # -- Service type (ClusterIP, NodePort, or LoadBalancer).
@@ -111,25 +111,8 @@ resources:
   limits:
     nvidia.com/gpu: 1
 
-# -- Configure liveness probe for Jellyfin.
-livenessProbe:
-  initialDelaySeconds: 10
-  tcpSocket:
-    port: http
-  # successThreshold: 1
-  # failureThreshold: 3
-  # timeoutSeconds: 1
-  # periodSeconds: 10
-
-# -- Configure readiness probe for Jellyfin.
-readinessProbe:
-  initialDelaySeconds: 10
-  tcpSocket:
-    port: http
-  # successThreshold: 1
-  # failureThreshold: 3
-  # timeoutSeconds: 1
-  # periodSeconds: 10
+# Liveness/readiness/startup probes use the chart 3.x defaults (httpGet /health).
+# Overriding with tcpSocket here would merge with the default httpGet and be rejected.
 
 # -- Additional volumes to mount in the Jellyfin pod.
 volumes:

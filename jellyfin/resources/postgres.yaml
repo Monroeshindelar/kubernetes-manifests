@@ -1,0 +1,172 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: jellyfin-postgres
+  name: jellyfin-postgres-cm
+  namespace: jellyfin
+data:
+  POSTGRES_DB: jellyfin
+  POSTGRES_USER: jellyfin
+  PGDATA: /var/lib/postgresql/data/pgdata
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  labels:
+    app: jellyfin-postgres-backup
+  name: jellyfin-postgres-backup
+  namespace: jellyfin
+spec:
+  schedule: "0 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: jellyfin-postgres-backup
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: postgres:17-trixie
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: PGHOST
+                  value: jellyfin-postgres
+                - name: PGUSER
+                  value: jellyfin
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: jellyfin-postgres-secret
+                      key: POSTGRES_PASSWORD
+              command:
+                - bash
+                - -c
+                - |
+                  set -euo pipefail
+                  f=/backups/jellyfin-postgres-$(date +%F-%H%M).sql.gz
+                  pg_dumpall | gzip > "$f.tmp"
+                  mv "$f.tmp" "$f"
+                  find /backups -name '*.sql.gz' -mtime +14 -delete
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+          volumes:
+            - name: backups
+              nfs:
+                server: 10.0.0.111
+                path: /volume1/backup/postgres/jellyfin-postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: jellyfin-postgres
+  name: jellyfin-postgres
+  namespace: jellyfin
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: jellyfin-postgres
+  template:
+    metadata:
+      labels:
+        app: jellyfin-postgres
+    spec:
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        runAsUser: 999
+        runAsGroup: 999
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+      containers:
+        - name: postgres
+          image: postgres:17-trixie
+          imagePullPolicy: IfNotPresent
+          args:
+            - postgres
+          ports:
+            - containerPort: 5432
+              name: postgres
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: jellyfin-postgres-cm
+            - secretRef:
+                name: jellyfin-postgres-secret
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data
+              name: data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "jellyfin", "-d", "jellyfin"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "jellyfin", "-d", "jellyfin"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: jellyfin-postgres
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: jellyfin-postgres
+  name: jellyfin-postgres
+  namespace: jellyfin
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: jellyfin-postgres
+  name: jellyfin-postgres
+  namespace: jellyfin
+spec:
+  type: ClusterIP
+  selector:
+    app: jellyfin-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
