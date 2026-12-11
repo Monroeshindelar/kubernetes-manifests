@@ -33,11 +33,11 @@ spec:
       volumes:
         - name: downloads
           nfs:
-            server: 10.0.0.100
+            server: punkrecords.monroe.gg
             path: /volume1/media/downloads
         - name: downloads-anime
           nfs:
-            server: 10.0.0.111
+            server: shaka.monroe.gg
             path: /volume1/media/downloads/complete/anime-sonarr
       securityContext:
         runAsUser: 1024

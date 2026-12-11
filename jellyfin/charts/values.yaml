@@ -118,7 +118,7 @@ resources:
 volumes:
   - name: library
     nfs:
-      server: 10.0.0.100
+      server: punkrecords.monroe.gg
       path: /volume1/media/library
   - name: hwa
     hostPath:

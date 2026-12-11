@@ -46,5 +46,5 @@ spec:
           name: lidarr-config
         - name: media
           nfs:
-            server: 10.0.0.100
+            server: punkrecords.monroe.gg
             path: /volume1/media
