@@ -66,18 +66,20 @@ spec:
                 - -c
                 - |
                   set -euo pipefail
-                  f=/backups/vaultwarden-postgres-$(date +%F-%H%M).sql.gz
+                  b=/backup-root/vaultwarden-postgres
+                  mkdir -p "$b"
+                  f="$b"/vaultwarden-postgres-$(date +%F-%H%M).sql.gz
                   pg_dumpall | gzip > "$f.tmp"
                   mv "$f.tmp" "$f"
-                  find /backups -name '*.sql.gz' -mtime +14 -delete
+                  find "$b" -name '*.sql.gz' -mtime +14 -delete
               volumeMounts:
                 - name: backups
-                  mountPath: /backups
+                  mountPath: /backup-root
           volumes:
             - name: backups
               nfs:
                 server: 10.0.0.111
-                path: /volume1/backup/postgres/vaultwarden-postgres
+                path: /volume1/backup/postgres
 ---
 apiVersion: apps/v1
 kind: Deployment
