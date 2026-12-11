@@ -1,0 +1,181 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: firefly-iii
+  name: firefly-iii-cm
+  namespace: firefly-iii
+data:
+  ALLOW_WEBHOOKS: "false"
+  APP_DEBUG: "false"
+  APP_ENV: local
+  APP_LOG_LEVEL: notice
+  APP_NAME: FireflyIII
+  APP_URL: https://ff3.monroeshindelar.com
+  # AUDIT_LOG_CHANNEL: 
+  AUDIT_LOG_LEVEL: emergency
+  AUTHENTICATION_GUARD: web
+  # AUTHENTICATION_GUARD_EMAIL:
+  AUTHENTICATION_GUARD_HEADER: REMOTE_USER
+  BROADCAST_DRIVER: log
+  CACHE_DRIVER: file
+  CACHE_PREFIX: firefly
+  # COOKIE_DOMAIN:
+  COOKIE_PATH: "/"
+  COOKIE_SAMESITE: lax
+  COOKIE_SECURE: "false"
+  # CUSTOM_LOGOUT_URL: 
+  DB_CONNECTION: pgsql
+  DB_DATABASE: firefly
+  DB_USERNAME: firefly
+  DB_HOST: firefly-iii-db-svc.firefly-iii.svc.cluster.local
+  DB_PORT: "5432"
+  # DB_SOCKET: 
+  DEFAULT_LANGUAGE: en_US
+  DEFAULT_LOCALE: equal
+  # DEMO_USERNAME: 
+  DISABLE_CSP_HEADER: "false"
+  DISABLE_FRAME_HEADER: "false"
+  DKR_CHECK_SQLITE: "false"
+  ENABLE_EXCHANGE_RATES: "false"
+  ENABLE_EXTERNAL_MAP: "false"
+  ENABLE_EXTERNAL_RATES: "false"
+  FIREFLY_III_LAYOUT: v1
+  LOG_CHANNEL: stack
+  MAIL_ALLOW_SELF_SIGNED: "false"
+  MAIL_ENCRYPTION: "null"
+  MAIL_FROM: changeme@example.com
+  # MAILGUN_DOMAIN: 
+  MAILGUN_ENDPOINT: api.mailgun.net
+  MAIL_HOST: "null"
+  MAIL_MAILER: log
+  MAIL_PORT: "2525"
+  # MAIL_SENDMAIL_COMMAND: 
+  MAIL_USERNAME: "null"
+  MAIL_VERIFY_PEER: "true"
+  MAIL_VERIFY_PEER_NAME: "true"
+  MAP_DEFAULT_LAT: "51.983333"
+  MAP_DEFAULT_LONG: "5.916667"
+  MAP_DEFAULT_ZOOM: "6"
+  # PAPERTRAIL_HOST:
+  # PAPERTRAIL_PORT:
+  # PASSPORT_PUBLIC_KEY: 
+  PGSQL_SCHEMA: public
+  PGSQL_SSL_MODE: prefer
+  PGSQL_SSL_ROOT_CERT: "null"
+  # PUSHER_KEY:
+  # PUSHER_ID: 
+  QUERY_PARSER_IMPLEMENTATION: new
+  QUEUE_DRIVER: sync
+  REDIS_CACHE_DB: "1"
+  REDIS_DB: "0"
+  REDIS_HOST: 127.0.0.1
+  # REDIS_PATH:
+  REDIS_PORT: "6379"
+  REDIS_SCHEME: tcp
+  # REDIS_USERNAME: 
+  SEND_ERROR_MESSAGE: "true"
+  SEND_REPORT_JOURNALS: "true"
+  SITE_OWNER: mail@example.com
+  # TRACKER_SITE_ID:
+  # TRACKER_URL: 
+  TRUSTED_PROXIES: "**"
+  TZ: America/Los_Angeles
+  USE_RUNNING_BALANCE: "false"
+  # VALID_URL_PROTOCOLS:
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: firefly-iii
+  name: firefly-iii
+  namespace: firefly-iii
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: firefly-iii
+  template:
+    metadata:
+      labels:
+        app: firefly-iii
+    spec:
+      containers:
+      - envFrom:
+        - configMapRef:
+            name: firefly-iii-cm
+        - secretRef:
+            name: firefly-iii-secret
+        image: fireflyiii/core:latest
+        imagePullPolicy: Always
+        name: firefly-iii
+        ports:
+        - containerPort: 8080
+          protocol: TCP
+        volumeMounts:
+        - mountPath: /var/www/html/storage/upload
+          name: firefly-iii-data
+      volumes:
+        - persistentVolumeClaim:
+            claimName: firefly-iii
+          name: firefly-iii-data
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: firefly-iii
+  namespace: firefly-iii
+  labels:
+    app.kubernetes.io/instance: traefik-networking
+    app.kubernetes.io/name: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`ff3.monroe.gg`)
+      priority: 10
+      services:
+        - name: firefly-iii-svc
+          port: 8080
+    - kind: Rule
+      match: Host(`ff3.monroeshindelar.com`)
+      priority: 10
+      services:
+        - name: firefly-iii-svc
+          port: 8080
+  tls:
+    certResolver: porkbun
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: firefly-iii
+  name: firefly-iii
+  namespace: firefly-iii
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests: 
+      storage: 25Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: firefly-iii
+  name: firefly-iii-svc
+  namespace: firefly-iii
+spec:
+  ports:
+  - name: web
+    port: 8080
+    protocol: TCP
+    targetPort: 8080
+  type: ClusterIP
+  selector:
+    app: firefly-iii
