@@ -10,6 +10,9 @@ spec:
       repoURL: oci://ghcr.io/immich-app/immich-charts/immich
       targetRevision: 0.13.4
       helm:
+        # Immich chart's values.schema.json has an external $ref (bjw-s common), which
+        # Helm 4.3.3 (bundled with Argo CD 3.6.6) refuses to resolve.
+        skipSchemaValidation: true
         valueFiles:
           - $git/immich/charts/values.yaml
     - repoURL: https://github.com/Monroeshindelar/kubernetes-manifests.git
