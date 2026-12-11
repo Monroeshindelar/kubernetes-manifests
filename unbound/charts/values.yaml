@@ -20,7 +20,7 @@ containers:
       logServfail: "yes"
       numThreads: 1
       # for tcp see comment on service, should be enabled
-      # udp is enabled by default due to healthz container nslookup checks are udp only
+      # udp is enabled by default due to the nslookup probe checks being udp only
       doTcp: "yes"
       doIp6: "no"
       prefetch: "yes"
@@ -75,15 +75,6 @@ containers:
       #  extraLines:
       #  - 'stub-first: yes'
 
-  healthz:
-    image:
-      repository: gcr.io/google-containers/exechealthz
-      tag: "1.2"
-      pullPolicy: IfNotPresent
-    resources:
-      requests:
-        cpu: 2m
-        memory: 10Mi
   exporter:
     image:
       repository: tombokombo/unbound-exporter
@@ -99,24 +90,6 @@ strategy:
   rollingUpdate:
     maxSurge: 100%
     maxUnavailable: 1
-
-livenessProbe:
-  httpGet:
-    path: "/healthz"
-    port: 8080
-  initialDelaySeconds: 10
-  timeoutSeconds: 5
-  periodSeconds: 10
-  failureThreshold: 10
-
-readinessProbe:
-  httpGet:
-    path: "/healthz"
-    port: 8080
-  initialDelaySeconds: 10
-  timeoutSeconds: 5
-  periodSeconds: 10
-  failureThreshold: 3
 
 service:
   type: LoadBalancer
