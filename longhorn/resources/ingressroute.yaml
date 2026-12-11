@@ -14,6 +14,9 @@ spec:
     - kind: Rule
       match: Host(`longhorn.monroe.gg`)
       priority: 10
+      middlewares:
+        - name: longhorn-auth
+        - name: longhorn-buffering
       services:
         - name: longhorn-frontend
           port: 80
@@ -25,3 +28,22 @@ spec:
           port: 80
   tls:
     certResolver: porkbun
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: longhorn-auth
+  namespace: longhorn
+spec:
+  basicAuth:
+    secret: basic-auth
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: longhorn-buffering
+  namespace: longhorn
+spec:
+  buffering:
+    # Allows backing image uploads up to 10,000MB
+    maxRequestBodyBytes: 10485760000 
