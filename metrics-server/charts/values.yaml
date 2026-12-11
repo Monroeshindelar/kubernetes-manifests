@@ -107,7 +107,9 @@ defaultArgs:
   - --kubelet-use-node-status-port
   - --metric-resolution=15s
 
-args: []
+args:
+  # Kubelet serving certs have no IP SANs, so scraping nodes by InternalIP fails TLS verification.
+  - --kubelet-insecure-tls
 
 livenessProbe:
   httpGet:
