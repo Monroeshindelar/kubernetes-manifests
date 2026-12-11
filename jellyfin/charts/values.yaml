@@ -137,9 +137,6 @@ volumes:
     nfs:
       server: 10.0.0.100
       path: /volume1/media/library
-  - name: cache
-    hostPath:
-      path: /mnt/shared/jellyfin/cache
   - name: hwa
     hostPath:
       path: /dev/dri
@@ -151,8 +148,6 @@ volumeMounts:
     name: library
   - name: hwa
     mountPath: /dev/dri
-  - name: cache
-    mountPath: /cache
 
 
 # -- Node selector for pod scheduling.
@@ -210,6 +205,11 @@ persistence:
     # storageClass: ''
     ## -- Use an existing PVC for this mount
     existingClaim: ''
+  # Chart 3.x manages the /cache volume itself; this replaces the old extra hostPath volume.
+  cache:
+    enabled: true
+    type: hostPath
+    hostPath: /mnt/shared/jellyfin/cache
 
 # -- Configuration for metrics collection and monitoring
 metrics:
