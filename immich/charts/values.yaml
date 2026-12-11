@@ -9,7 +9,7 @@ controllers:
     containers:
       main:
         image:
-          tag: v2.0.0
+          tag: v3.2.0
         env:
           REDIS_HOSTNAME: '{{ printf "%s-valkey" .Release.Name }}'
           IMMICH_MACHINE_LEARNING_URL: '{{ printf "http://%s-machine-learning:3003" .Release.Name }}'
@@ -78,13 +78,12 @@ server:
           image:
             repository: ghcr.io/immich-app/immich-server
             pullPolicy: IfNotPresent
-  # Traefik IngressRoute. rawResources renders `spec` at the object's top level,
-  # so the nested `spec:` below becomes the IngressRoute's own spec.
+  # Traefik IngressRoute. rawResources (chart >= 0.13) takes the object under `manifest`.
   rawResources:
     ingressroute:
-      apiVersion: traefik.io/v1alpha1
-      kind: IngressRoute
-      spec:
+      manifest:
+        apiVersion: traefik.io/v1alpha1
+        kind: IngressRoute
         spec:
           entryPoints:
             - websecure
