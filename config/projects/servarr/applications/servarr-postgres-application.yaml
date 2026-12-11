@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: radarr-application
+  name: servarr-postgres-application
   namespace: argocd
 spec:
   project: servarr-project
