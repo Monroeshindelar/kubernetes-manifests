@@ -1,5 +1,5 @@
 nfs:
-  server: 10.0.0.111
+  server: shaka.monroe.gg
   path: /volume1/containers
   reclaimPolicy: Retain
   mountOptions:
