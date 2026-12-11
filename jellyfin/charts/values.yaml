@@ -123,6 +123,10 @@ volumes:
   - name: hwa
     hostPath:
       path: /dev/dri
+  # Postgres client tools (pg_dump/psql/pg_restore) for the PostgreSQL database provider plugin,
+  # populated by the install-pgclient init container.
+  - name: pgclient
+    emptyDir: {}
 
 
 # -- Additional volume mounts for the Jellyfin container.
@@ -131,6 +135,9 @@ volumeMounts:
     name: library
   - name: hwa
     mountPath: /dev/dri
+  - name: pgclient
+    mountPath: /pgclient
+    readOnly: true
 
 
 # -- Node selector for pod scheduling.
@@ -164,6 +171,9 @@ jellyfin:
       value: all
     - name: NVIDIA_VISIBLE_DEVICES
       value: all
+    # Put the Postgres client wrappers first on PATH so the plugin finds pg_dump.
+    - name: PATH
+      value: /pgclient/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 persistence:
   config:
@@ -230,7 +240,28 @@ metrics:
     targetLabels: []
 
 # -- additional init containers to run inside the pod.
-extraInitContainers: []
+# Copies the Postgres 17 client from the same Debian release as Jellyfin into /pgclient.
+# The Jellyfin image lacks libpq and libreadline, so the wrappers set LD_LIBRARY_PATH for
+# the Postgres tools only (keeps it out of Jellyfin's own environment).
+extraInitContainers:
+  - name: install-pgclient
+    image: postgres:17-trixie
+    imagePullPolicy: IfNotPresent
+    command:
+      - bash
+      - -c
+      - |
+        set -euo pipefail
+        mkdir -p /pgclient/bin /pgclient/real /pgclient/lib
+        for b in pg_dump pg_restore psql; do
+          cp /usr/lib/postgresql/17/bin/$b /pgclient/real/$b
+          printf '#!/bin/sh\nLD_LIBRARY_PATH=/pgclient/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} exec /pgclient/real/%s "$@"\n' "$b" > /pgclient/bin/$b
+          chmod 755 /pgclient/bin/$b /pgclient/real/$b
+        done
+        cp -L /lib/x86_64-linux-gnu/libpq.so.5 /lib/x86_64-linux-gnu/libreadline.so.8 /pgclient/lib/
+    volumeMounts:
+      - name: pgclient
+        mountPath: /pgclient
   
 # -- additional sidecar containers to run inside the pod.
 extraContainers: []
