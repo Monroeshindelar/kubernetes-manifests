@@ -21,6 +21,14 @@ spec:
   destination:
     server: "https://kubernetes.default.svc"
     namespace: longhorn
+  # The chart renders `nodePort: null` on the longhorn-frontend LoadBalancer
+  # Service, but Kubernetes allocates a real nodePort, so Argo CD always sees a diff.
+  ignoreDifferences:
+    - group: ""
+      kind: Service
+      name: longhorn-frontend
+      jsonPointers:
+        - /spec/ports/0/nodePort
   syncPolicy:
     automated:
       prune: true
