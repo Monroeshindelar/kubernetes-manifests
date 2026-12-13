@@ -166,7 +166,7 @@ configs:
     # -- Create the argocd-cm configmap for [declarative setup]
     create: true
 
-    url: https://monroe.gg
+    url: https://argocd.monroe.gg
 
     # -- Annotations to be added to argocd-cm configmap
     annotations: {}
