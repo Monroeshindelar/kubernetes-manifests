@@ -42,7 +42,7 @@ crds:
 global:
   # -- Default domain used by all components
   ## Used for ingresses, certificates, SSO, notifications, etc.
-  domain: argocd.monroeshindelar.com
+  domain: argocd.monroe.gg
 
   # -- Common labels for the all resources
   additionalLabels: {}
@@ -165,6 +165,8 @@ configs:
   cm:
     # -- Create the argocd-cm configmap for [declarative setup]
     create: true
+
+    url: https://monroe.gg
 
     # -- Annotations to be added to argocd-cm configmap
     annotations: {}
@@ -315,7 +317,7 @@ configs:
       p, role:org-admin, repositories, *, *, allow
       p, role:org-admin, logs, get, *, allow
       p, role:org-admin, exec, create, */*, allow
-      g, monroe-shindelar-org:first-among-equals, role:org-adminc;
+      g, monroe-shindelar-org:first-among-equals, role:org-admin;
 
     # -- OIDC scopes to examine during rbac enforcement (in addition to `sub` scope).
     # The scope value can be a string, or a list of strings.
