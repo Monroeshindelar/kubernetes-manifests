@@ -69,7 +69,7 @@ spec:
             name: prowlarr-cm
         - secretRef:
             name: prowlarr-secret
-        image: lscr.io/linuxserver/prowlarr:latest
+        image: ghcr.io/home-operations/prowlarr:rolling
         imagePullPolicy: Always
         name: prowlarr
         ports:
@@ -155,7 +155,6 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: longhorn
   resources:
     requests:
       storage: 5Gi
