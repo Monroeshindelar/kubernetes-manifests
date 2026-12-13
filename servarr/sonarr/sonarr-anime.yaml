@@ -51,6 +51,17 @@ spec:
           operator: "Exists"
           effect: "NoExecute"
           tolerationSeconds: 45
+      initContainers:
+      - name: wait-for-postgres
+        image: busybox:1.36
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z -w 2 servarr-postgres 5432; do
+            echo "Waiting for PostgreSQL..."
+            sleep 2
+          done
       containers:
       - envFrom:
         - configMapRef:
