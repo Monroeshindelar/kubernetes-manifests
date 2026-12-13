@@ -57,7 +57,7 @@ spec:
             name: prowlarr-cm
         - secretRef:
             name: prowlarr-secret
-        image: ghcr.io/home-operations/prowlarr:rolling
+        image: lscr.io/linuxserver/prowlarr:latest
         imagePullPolicy: Always
         name: prowlarr
         ports:
