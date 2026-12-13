@@ -1,0 +1,169 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: chaptarr
+  name: chaptarr-cm
+  namespace: servarr
+data:
+  PUID: "1000"
+  PGID: "1000"
+  TZ: America/Los_Angeles
+  Chaptarr__Postgres__Host: servarr-postgres
+  Chaptarr__Postgres__Port: "5432"
+  Chaptarr__Postgres__User: postgres
+  Chaptarr__Postgres__Maindb: chaptarr_main
+  Chaptarr__Postgres__Logdb: chaptarr_log
+  Chaptarr__Postgres__Cachedb: chaptarr_cache
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: chaptarr
+  name: chaptarr
+  namespace: servarr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: chaptarr
+  template:
+    metadata:
+      labels:
+        app: chaptarr
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1024
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+      containers:
+      - envFrom:
+        - configMapRef:
+            name: chaptarr-cm
+        - secretRef:
+            name: chaptarr-secret
+        image: chaptarr/chaptarr:latest
+        imagePullPolicy: Always
+        name: chaptarr
+        ports:
+        - name: web
+          containerPort: 8789
+          protocol: TCP
+        startupProbe:
+          httpGet:
+            path: /ping
+            port: web
+          periodSeconds: 5
+          failureThreshold: 24
+        livenessProbe:
+          httpGet:
+            path: /ping
+            port: web
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ping
+            port: web
+          periodSeconds: 10
+          timeoutSeconds: 3
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            memory: 2Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - mountPath: /config
+          name: chaptarr-config
+        - mountPath: /data
+          name: media
+        - mountPath: /tmp
+          name: tmp
+      volumes:
+        - persistentVolumeClaim:
+            claimName: chaptarr
+          name: chaptarr-config
+        - name: media
+          nfs:
+            server: punkrecords.monroe.gg
+            path: /volume1/media
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  annotations:
+    kubernetes.io/ingress.class: traefik
+  name: chaptarr
+  namespace: servarr
+  labels:
+    app.kubernetes.io/name: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`chaptarr.monroe.gg`)
+      priority: 10
+      services:
+        - kind: Service
+          name: chaptarr
+          namespace: servarr
+          port: 8789
+  tls:
+    certResolver: porkbun
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: chaptarr
+  name: chaptarr
+  namespace: servarr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: chaptarr
+  name: chaptarr
+  namespace: servarr
+spec:
+  ports:
+    - name: web
+      port: 8789
+      targetPort: 8789
+  selector:
+    app: chaptarr
+  type: LoadBalancer

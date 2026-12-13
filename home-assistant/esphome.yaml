@@ -105,7 +105,7 @@ spec:
   storageClassName: longhorn
   resources:
     requests:
-      storage: 15Gi
+      storage: 5Gi
 ---
 apiVersion: v1
 kind: Service

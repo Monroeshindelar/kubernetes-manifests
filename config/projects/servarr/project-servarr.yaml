@@ -8,6 +8,8 @@ metadata:
 spec:
   description: Project for iot related applications
   destinations:
+  - namespace: bookorbit
+    server: https://kubernetes.default.svc
   - namespace: servarr
     server: https://kubernetes.default.svc
   sourceRepos:

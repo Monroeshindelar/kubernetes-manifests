@@ -1,0 +1,155 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: actual-budget
+  name: actual-budget-cm
+  namespace: actual-budget
+data:
+  # ACTUAL_HTTPS_KEY=/data/selfhost.key
+  # ACTUAL_HTTPS_CERT=/data/selfhost.crt
+  # ACTUAL_PORT=5006
+  ACTUAL_UPLOAD_FILE_SYNC_SIZE_LIMIT_MB: "20"
+  ACTUAL_UPLOAD_SYNC_ENCRYPTED_FILE_SYNC_SIZE_LIMIT_MB: "50"
+  ACTUAL_UPLOAD_FILE_SIZE_LIMIT_MB: "20"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: actual-budget
+  name: actual-budget
+  namespace: actual-budget
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: actual-budget
+  template:
+    metadata:
+      labels:
+        app: actual-budget
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1024
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+      containers:
+      - envFrom:
+        - configMapRef:
+            name: actual-budget-cm
+        image: docker.io/actualbudget/actual-server:latest
+        imagePullPolicy: Always
+        name: actual-budget
+        ports:
+        - name: web
+          containerPort: 5006
+          protocol: TCP
+        startupProbe:
+          httpGet:
+            path: /
+            port: web
+          periodSeconds: 5
+          failureThreshold: 24
+        livenessProbe:
+          httpGet:
+            path: /
+            port: web
+          periodSeconds: 15
+          timeoutSeconds: 3
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /
+            port: web
+          periodSeconds: 10
+          timeoutSeconds: 3
+        resources:
+          limits:
+            cpu: 200m
+            memory: 256Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - mountPath: /data
+          name: actual-budget-data
+      volumes:
+        - persistentVolumeClaim:
+            claimName: actual-budget
+          name: actual-budget-data
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  annotations:
+    kubernetes.io/ingress.class: traefik
+  name: actual-budget
+  namespace: actual-budget
+  labels:
+    app.kubernetes.io/name: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`actual-budget.monroe.gg`)
+      priority: 10
+      services:
+        - kind: Service
+          name: actual-budget
+          namespace: actual-budget
+          port: 5006
+  tls:
+    certResolver: porkbun
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: actual-budget
+  name: actual-budget
+  namespace: actual-budget
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: actual-budget
+  name: actual-budget
+  namespace: actual-budget
+spec:
+  ports:
+    - name: web
+      port: 5006
+      targetPort: 5006
+  selector:
+    app: actual-budget
+  type: LoadBalancer

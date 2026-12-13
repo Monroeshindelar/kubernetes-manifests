@@ -18,6 +18,9 @@ data:
     CREATE DATABASE prowlarr_log;
     CREATE DATABASE lidarr_main;
     CREATE DATABASE lidarr_log;
+    CREATE DATABASE chaptarr_main;
+    CREATE DATABASE chaptarr_log;
+    CREATE DATABASAE seerr;
 ---
 apiVersion: v1
 kind: ConfigMap

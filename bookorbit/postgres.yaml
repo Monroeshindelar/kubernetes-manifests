@@ -1,0 +1,191 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: bookorbit-postgres
+  name: bookorbit-postgres-init-cm
+  namespace: bookorbit
+data:
+  init.sql: |
+    CREATE DATABASE bookorbit;
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: bookorbit-postgres
+  name: bookorbit-postgres-cm
+  namespace: bookorbit
+data:
+  POSTGRES_DB: postgres
+  POSTGRES_USER: postgres
+  PGDATA: /var/lib/postgresql/data/pgdata
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  labels:
+    app: bookorbit-postgres-backup
+  name: bookorbit-postgres-backup
+  namespace: bookorbit
+spec:
+  schedule: "0 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: bookorbit-postgres-backup
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: postgres:17-trixie
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: PGHOST
+                  value: bookorbit-postgres
+                - name: PGUSER
+                  value: postgres
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: bookorbit-postgres-secret
+                      key: POSTGRES_PASSWORD
+              command:
+                - bash
+                - -c
+                - |
+                  set -euo pipefail
+                  b=/backup-root/bookorbit-postgres
+                  mkdir -p "$b"
+                  f="$b"/bookorbit-postgres-$(date +%F-%H%M).sql.gz
+                  pg_dumpall | gzip > "$f.tmp"
+                  mv "$f.tmp" "$f"
+                  find "$b" -name '*.sql.gz' -mtime +14 -delete
+              volumeMounts:
+                - name: backups
+                  mountPath: /backup-root
+          volumes:
+            - name: backups
+              nfs:
+                server: shaka.monroe.gg
+                path: /volume1/backup/postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: bookorbit-postgres
+  name: bookorbit-postgres
+  namespace: bookorbit
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bookorbit-postgres
+  template:
+    metadata:
+      labels:
+        app: bookorbit-postgres
+    spec:
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        runAsUser: 999
+        runAsGroup: 999
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+      containers:
+        - name: bookorbit-postgres
+          image: pgvector/pgvector:pg18
+          imagePullPolicy: IfNotPresent
+          args:
+            - postgres
+          ports:
+            - containerPort: 5432
+              name: postgres
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: bookorbit-postgres-cm
+            - secretRef:
+                name: bookorbit-postgres-secret
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data
+              name: data
+            - mountPath: /docker-entrypoint-initdb.d/init.sql
+              name: init-sql
+              subPath: init.sql
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: bookorbit-postgres
+        - name: init-sql
+          configMap:
+            name: bookorbit-postgres-init-cm
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: bookorbit-postgres
+  name: bookorbit-postgres
+  namespace: bookorbit
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: bookorbit-postgres
+  name: bookorbit-postgres
+  namespace: bookorbit
+spec:
+  type: LoadBalancer
+  selector:
+    app: bookorbit-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

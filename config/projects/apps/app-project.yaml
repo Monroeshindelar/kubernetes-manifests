@@ -8,6 +8,8 @@ metadata:
 spec:
   description: Project for game servers
   destinations:
+  - namespace: actual-budget
+    server: https://kubernetes.default.svc
   - namespace: firefly-iii
     server: https://kubernetes.default.svc
   - namespace: vaultwarden

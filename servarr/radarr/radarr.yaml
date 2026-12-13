@@ -35,7 +35,7 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1024
+        runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
@@ -45,11 +45,11 @@ spec:
         - key: "node.kubernetes.io/not-ready"
           operator: "Exists"
           effect: "NoExecute"
-          tolerationSeconds: 15
+          tolerationSeconds: 45
         - key: "node.kubernetes.io/unreachable"
           operator: "Exists"
           effect: "NoExecute"
-          tolerationSeconds: 15
+          tolerationSeconds: 45
       containers:
       - envFrom:
         - configMapRef:
@@ -145,10 +145,9 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: longhorn
   resources:
     requests:
-      storage: 50Gi
+      storage: 5Gi
 ---
 apiVersion: v1
 kind: Service
