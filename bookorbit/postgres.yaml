@@ -45,7 +45,7 @@ spec:
           restartPolicy: OnFailure
           containers:
             - name: backup
-              image: postgres:17-trixie
+              image: pgvector/pgvector:pg18
               imagePullPolicy: IfNotPresent
               env:
                 - name: PGHOST
