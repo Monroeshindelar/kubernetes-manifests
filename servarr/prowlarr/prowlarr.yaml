@@ -1,19 +1,20 @@
 ---
 apiVersion: v1
-kind: Service
+kind: ConfigMap
 metadata:
   labels:
     app: prowlarr
-  name: prowlarr
+  name: prowlarr-cm
   namespace: servarr
-spec:
-  ports:
-    - name: "web"
-      port: 9696
-      targetPort: 9696
-  selector:
-    app: prowlarr
-  type: ClusterIP
+data:
+  PUID: "1024"
+  PGID: "1000"
+  TZ: America/Los_Angeles
+  PROWLARR__POSTGRES__HOST: servarr-postgres
+  PROWLARR__POSTGRES__PORT: "5432"
+  PROWLARR__POSTGRES__USER: postgres
+  PROWLARR__POSTGRES__MAINDB: prowlarr_main
+  PROWLARR__POSTGRES__LOGDB: prowlarr_log
 ---
 apiVersion: apps/v1
 kind: Deployment
