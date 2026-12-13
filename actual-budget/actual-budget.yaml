@@ -128,6 +128,8 @@ kind: PersistentVolumeClaim
 metadata:
   labels:
     app: actual-budget
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/daily-backup: enabled
   name: actual-budget
   namespace: actual-budget
 spec:

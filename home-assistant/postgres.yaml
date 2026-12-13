@@ -148,6 +148,8 @@ kind: PersistentVolumeClaim
 metadata:
   labels:
     app: homeassistant-postgres
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/daily-backup: enabled
   name: homeassistant-postgres
   namespace: homeassistant
 spec:

@@ -68,6 +68,8 @@ kind: PersistentVolumeClaim
 metadata:
   labels:
     app: matter-server
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/daily-backup: enabled
   name: matter-server
   namespace: homeassistant
 spec:

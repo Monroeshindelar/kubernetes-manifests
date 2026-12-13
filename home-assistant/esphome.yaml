@@ -97,6 +97,8 @@ kind: PersistentVolumeClaim
 metadata:
   labels:
     app: esphome
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/daily-backup: enabled
   name: esphome
   namespace: homeassistant
 spec:

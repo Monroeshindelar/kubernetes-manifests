@@ -158,6 +158,8 @@ kind: PersistentVolumeClaim
 metadata:
   labels:
     app: bookorbit
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/daily-backup: enabled
   name: bookorbit
   namespace: bookorbit
 spec:
