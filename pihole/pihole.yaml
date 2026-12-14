@@ -127,11 +127,11 @@ spec:
   volumeClaimTemplates:
     - metadata:
         name: pihole-config
-      spec:
         labels:
-          app: bookorbit-postgres
+          app: pihole
           recurring-job.longhorn.io/source: enabled
           recurring-job.longhorn.io/daily-backup: enabled
+      spec:
         accessModes: ["ReadWriteOnce"]
         storageClassName: longhorn
         resources:
