@@ -82,21 +82,21 @@ spec:
         startupProbe:
           httpGet:
             path: /api/v1/health
-            port: http
+            port: web
           periodSeconds: 5
           timeoutSeconds: 5
           failureThreshold: 12
         readinessProbe:
           httpGet:
             path: /api/v1/health
-            port: http
+            port: web
           periodSeconds: 10
           timeoutSeconds: 5
           failureThreshold: 3
         livenessProbe:
           httpGet:
             path: /api/v1/health
-            port: http
+            port: web
           periodSeconds: 30
           timeoutSeconds: 5
           failureThreshold: 3
