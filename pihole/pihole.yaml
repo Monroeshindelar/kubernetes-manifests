@@ -23,9 +23,9 @@ data:
   PIHOLE_UID: "1024"
   PIHOLE_GID: "100"
   FTLCONF_dns_listeningMode: "all"
-  FTLCONF_webserver_domain: "pihole.local"
+  FTLCONF_dns_upstreams: "unbound.networking.svc.cluster.local#53;1.1.1.1"
+  FTLCONF_webserver_domain: "pi.hole"
   FTLCONF_misc_etc_dnsmasq_d: "true"
-  # Required if using an App Password with nebula-sync:
   FTLCONF_webserver_api_app_sudo: "true"
 ---
 apiVersion: policy/v1

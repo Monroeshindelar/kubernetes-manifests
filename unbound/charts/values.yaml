@@ -2,29 +2,27 @@ containers:
   unbound:
     image:
       repository: ghcr.io/pixelfederation/unbound
-      tag: latest
-      pullPolicy: Always
+      tag: "1.24.2_0"
+      pullPolicy: IfNotPresent
     resources:
       requests:
-        cpu: 100m
-        memory: 20Mi
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
     serverPort: 53
     config:
-      verbosity: 2
-      # Note  that  it takes time to print these lines which makes the server (significantly) slower.
-      logReplies: "yes"
-      # Note  that  it takes time to print these lines which makes the server (significantly) slower.
-      logQueries: "yes"
-      logTagQueryreply: "yes"
-      logLocalActions: "yes"
+      verbosity: 0
+      logReplies: "no"
+      logQueries: "no"
+      logTagQueryreply: "no"
+      logLocalActions: "no"
       logServfail: "yes"
       numThreads: 1
-      # for tcp see comment on service, should be enabled
-      # udp is enabled by default due to the nslookup probe checks being udp only
       doTcp: "yes"
       doIp6: "no"
       prefetch: "yes"
-      cacheMaxTtl: 3600
+      cacheMaxTtl: 86400
       cacheMaxNegativeTtl: 10
       tcpUpstream: "no"
       valPermissiveMode: "no"
@@ -35,45 +33,17 @@ containers:
         enable: true
         file: "/var/lib/unbound/root.key"
 
-      # Controls which IP address ranges unbound will allow queries from.
-      # If you want to use unbound as an upstream for kube-dns, or allow other pods
-      # to query the resolver directly, you'll at least need to allow the
-      # clusterIpV4Cidr range.
-
+      # Restrict recursive queries to Kubernetes Pod/Service CIDRs and LAN subnets
       allowedIpRanges:
-      - "0.0.0.0/0"
+        - "10.0.0.0/8"
+        - "172.16.0.0/12"
+        - "192.168.0.0/16"
 
-      # because some options can appear multiple times
-      # extraServerLines:
-      # - "foo: bar"
-      # - "foo: buzz"
-      # - "foobar: 3000"
-
-      # You can set as many forward zones as needed by specifying the zone name
-      # and forward hosts. Forward hosts can be set by hostname or ip.
-
-      # forwardZones:
-      # - name: "fake.net"
-      #   forwardHosts:
-      #   - "fake1.host.net"
-      #   forwardIps:
-      #   - "10.10.10.10"
-
-      # Unbound can store DNS records in a "local zone." This facility can be used to
-      # assign context-specific names to a given IP address, and could also be used for
-      # private DNS if you don't want or have an external resolver.
-
-      # localRecords:
-      # - name: "fake3.host.net"
-      #   ip: "10.12.10.10"
-
-      # stubZones:
-      # - name: myzone
-      #  stubHosts:
-      #  - 1.1.1.1
-      #  - 2.2.2.2
-      #  extraLines:
-      #  - 'stub-first: yes'
+      extraServerLines:
+        - "serve-expired: yes"
+        - "hide-identity: yes"
+        - "hide-version: yes"
+        - "qname-minimisation: yes"
 
   exporter:
     image:
@@ -84,6 +54,8 @@ containers:
       requests:
         cpu: 2m
         memory: 10Mi
+      limits:
+        memory: 64Mi
 
 strategy:
   type: RollingUpdate
@@ -92,9 +64,7 @@ strategy:
     maxUnavailable: 1
 
 service:
-  type: LoadBalancer
-  # due to https://ben-lab.github.io/kubernetes-UDP-TCP-bug-same-port/ annoce deployed, ports will never change
-  # so it's recomended to enable both, you need udp due to coredns forward healt-checks are udp only
+  type: ClusterIP
   tcp:
     enabled: true
   udp:
@@ -102,38 +72,32 @@ service:
   labels: {}
   annotations: {}
   topologyKeys: []
-#  - kubernetes.io/hostname
-#  - topology.kubernetes.io/zone
-#  - topology.kubernetes.io/region
-#  - '*'
 
 metrics:
   enabled: false
 
 serviceMonitor:
   enabled: false
-#  targetLabels: []
-#  ## optional scrape interval
-#  scrapeInterval: "60s"
-#  honorLabels: false
-#  metricRelabelings: false
-
 
 podDisruptionBudget:
-  enabled: false
-#  maxUnavailable: 1
-#  annotations: {}
+  enabled: true
+  maxUnavailable: 1
 
 replicaCount: 2
 
 autoscaling:
   enabled: false
-#  minReplicas: 3
-#  maxReplicas: 20
-#  targetCPUUtilizationPercentage: 75
 
 nodeSelector: {}
 
 tolerations: []
 
-affinity: {}
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: unbound
+          topologyKey: kubernetes.io/hostname
