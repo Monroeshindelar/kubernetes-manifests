@@ -8,6 +8,8 @@ metadata:
 spec:
   description: Project for networking related applications
   destinations:
+  - namespace: cert-manager
+    server: https://kubernetes.default.svc
   - namespace: ddclient
     server: https://kubernetes.default.svc
   - namespace: networking
