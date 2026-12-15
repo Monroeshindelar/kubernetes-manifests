@@ -89,8 +89,7 @@ spec:
           name: esphome
           namespace: homeassistant
           port: 6052
-  tls:
-    certResolver: porkbun
+  tls: {}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

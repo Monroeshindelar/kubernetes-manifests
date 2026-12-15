@@ -23,5 +23,4 @@ spec:
       services:
         - name: vaultwarden-application
           port: 80
-  tls:
-    certResolver: porkbun
+  tls: {}

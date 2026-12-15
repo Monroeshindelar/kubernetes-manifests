@@ -157,8 +157,7 @@ spec:
       services:
         - name: firefly-iii-svc
           port: 8080
-  tls:
-    certResolver: porkbun
+  tls: {}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

@@ -120,8 +120,7 @@ spec:
           name: actual-budget
           namespace: actual-budget
           port: 5006
-  tls:
-    certResolver: porkbun
+  tls: {}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

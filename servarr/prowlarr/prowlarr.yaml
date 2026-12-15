@@ -142,8 +142,7 @@ spec:
       services:
         - name: prowlarr
           port: 9696
-  tls:
-    certResolver: porkbun
+  tls: {}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

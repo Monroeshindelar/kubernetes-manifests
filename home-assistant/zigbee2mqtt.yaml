@@ -94,8 +94,7 @@ spec:
           name: zigbee2mqtt
           namespace: homeassistant
           port: 8080
-  tls:
-    certResolver: porkbun
+  tls: {}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

@@ -16,5 +16,4 @@ spec:
       services:
         - name: grafana
           port: 80
-  tls:
-    certResolver: porkbun
+  tls: {}

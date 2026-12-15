@@ -152,8 +152,7 @@ spec:
       services:
         - name: seerr
           port: 5055
-  tls:
-    certResolver: porkbun
+  tls: {}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

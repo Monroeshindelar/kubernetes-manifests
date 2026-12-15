@@ -146,8 +146,7 @@ spec:
           name: chaptarr
           namespace: servarr
           port: 8789
-  tls:
-    certResolver: porkbun
+  tls: {}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim

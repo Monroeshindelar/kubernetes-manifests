@@ -156,8 +156,7 @@ spec:
           name: homeassistant
           namespace: homeassistant
           port: 8443
-  tls:
-    certResolver: porkbun
+  tls: {}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
