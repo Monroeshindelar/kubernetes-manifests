@@ -19,4 +19,4 @@ spec:
                 key: PORKBUN_API_KEY 
               secretKeySecretRef:
                 name: porkbun-secret
-                key: secret-key
+                key: PORKBUN_SECRET_API_KEY
