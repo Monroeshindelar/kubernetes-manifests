@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: argocd
+spec:
+  project: networking-project
+  sources:
+    - chart: cert-manager
+      repoURL: quay.io/jetstack/charts
+      targetRevision: v1.21.3
+      helm:
+        valuesObject:
+          crds:
+            enabled: true
+    - chart: cert-manager-webhook-porkbun
+      repoURL: https://porkbun.octabits.io
+      targetRevision: 2.0.11
+      helm:
+        valuesObject:
+          groupName: acme.monroe.gg
+          rbac:
+            secretAccess:
+              secretNames:
+                - porkbun-secret
+    - repoURL: https://github.com/Monroeshindelar/kubernetes-manifests.git
+      targetRevision: HEAD
+      path: cert-manager
+      ref: git
+  destination:
+    server: "https://kubernetes.default.svc"
+    namespace: cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+    syncOptions:
+      - CreateNamespace=true

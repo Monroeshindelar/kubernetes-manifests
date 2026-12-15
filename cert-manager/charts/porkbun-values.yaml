@@ -1,0 +1,6 @@
+groupName: acme.monroe.gg
+
+rbac:
+  secretAccess:
+    secretNames:
+      - porkbun-secret
