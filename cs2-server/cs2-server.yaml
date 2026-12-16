@@ -38,7 +38,7 @@ metadata:
 data:
   pre.sh: |
     #!/bin/bash
-    set -euo pipefail
+    set -eo pipefail
 
     CSGO_DIR="/home/steam/cs2-dedicated/game/csgo"
     GAMEINFO="$CSGO_DIR/gameinfo.gi"
