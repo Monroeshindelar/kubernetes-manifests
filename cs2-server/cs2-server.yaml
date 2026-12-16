@@ -1,0 +1,237 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: cs2-server
+  name: cs2-cm
+  namespace: cs2-server
+data:
+  CS2_CHEATS: "1"
+  CS2_GAMEALIAS: "competitive"
+  CS2_GAMEMODE: "1"
+  CS2_GAMETYPE: "0"
+  CS2_LAN: "0"
+  CS2_LOG: "on"
+  CS2_LOG_DETAIL: "3"
+  CS2_LOG_ITEMS: "1"
+  CS2_LOG_MONEY: "1"
+  CS2_MAPGROUP: "mg_active"
+  CS2_MAXPLAYERS: "10"
+  CS2_PORT: "27015"
+  CS2_SERVERNAME: "goldserver"
+  CS2_SERVER_HIBERNATE: "0"
+  CS2_STARTMAP: "de_inferno"
+  PUID: "1027"
+  PGID: "100"
+  TV_AUTORECORD: "0"
+  TV_DELAY: "0"
+  TV_ENABLE: "0"
+  TV_MAXRATE: "0"
+  TV_PORT: "27017"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cs2-pre-hook
+  namespace: cs2-server
+data:
+  pre.sh: |
+    #!/bin/bash
+    set -euo pipefail
+
+    CSGO_DIR="/home/steam/cs2-dedicated/game/csgo"
+    GAMEINFO="$CSGO_DIR/gameinfo.gi"
+    TMP_DIR=$(mktemp -d)
+    trap 'rm -rf "$TMP_DIR"' EXIT
+
+    echo "[pre.sh] Fetching latest Metamod:Source (dev branch)..."
+    MM_URL=$(curl -fsSL "https://www.metamodsource.net/downloads.php?branch=dev" \
+      | grep -oE 'https://mms\.alliedmods\.net/mmsdrop/[^"]+linux\.tar\.gz' \
+      | head -n 1)
+
+    if [ -n "$MM_URL" ]; then
+      echo "[pre.sh] Downloading $MM_URL"
+      curl -fsSL "$MM_URL" -o "$TMP_DIR/metamod.tar.gz"
+      tar -xzf "$TMP_DIR/metamod.tar.gz" -C "$CSGO_DIR"
+    else
+      echo "[pre.sh] WARNING: Could not resolve Metamod download URL."
+    fi
+
+    echo "[pre.sh] Fetching latest CounterStrikeSharp (with runtime)..."
+    CSS_URL=$(curl -fsSL "https://github.com" \
+      | grep -oE 'https://github\.com/roflmuffin/CounterStrikeSharp/releases/download/[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' \
+      | head -n 1)
+
+    if [ -n "$CSS_URL" ]; then
+      echo "[pre.sh] Downloading $CSS_URL"
+      curl -fsSL "$CSS_URL" -o "$TMP_DIR/css.zip"
+      unzip -oq "$TMP_DIR/css.zip" -d "$CSGO_DIR"
+    else
+      echo "[pre.sh] WARNING: Could not resolve CounterStrikeSharp download URL."
+    fi
+
+    if [ -f "$GAMEINFO" ]; then
+      if ! grep -q "Game[[:space:]]*csgo/addons/metamod" "$GAMEINFO"; then
+        echo "[pre.sh] Patching $GAMEINFO..."
+        sed -i '/Game_LowViolence[[:space:]]*csgo_lv/a \			Game	csgo/addons/metamod' "$GAMEINFO"
+      else
+        echo "[pre.sh] $GAMEINFO already contains Metamod SearchPath."
+      fi
+    fi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: cs2-server
+  name: cs2-server
+  namespace: cs2-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cs2-server
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: cs2-server
+    spec:
+      containers:
+        - image: joedwards32/cs2
+          imagePullPolicy: Always
+          name: cs2-dedicated
+          envFrom:
+            - configMapRef: 
+                name: cs2-cm
+          env:
+            - name: CS2_PW
+              valueFrom:
+                secretKeyRef:
+                  name: cs2-server-secrets
+                  key: serverPassword
+            - name: CS2_RCONPW
+              valueFrom:
+                secretKeyRef:
+                  name: cs2-server-secrets
+                  key: rconPassword
+            - name: SRCDS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cs2-server-secrets
+                  key: srcdsToken
+            - name: TV_PW
+              valueFrom:
+                secretKeyRef:
+                  name: cs2-server-secrets
+                  key: tvPassword
+            - name: TV_RELAY_PW
+              valueFrom:
+                secretKeyRef:
+                  name: cs2-server-secrets
+                  key: tvRelayPassword
+          ports:
+            - name: server
+              containerPort: 27015
+            - name: server-udp
+              containerPort: 27015
+              protocol: UDP
+            - name: tv
+              containerPort: 27017
+              protocol: UDP
+            - containerPort: 27016
+              protocol: UDP
+          resources:
+            requests:
+              memory: "6Gi"
+              cpu: "2000m"
+          volumeMounts:
+            - mountPath: /home/steam/cs2-dedicated/
+              name: cs2-server-datadir
+            - mountPath: /home/steam/cs2-dedicated/pre.sh
+              name: cs2-pre-hook
+              subPath: pre.sh
+        - image: curlimages/curl:8.11.1
+          name: cs2-updater
+          command: ["/bin/sh", "/scripts/updater.sh"]
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          securityContext:
+            runAsUser: 1027
+            runAsGroup: 100
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              memory: "16Mi"
+              cpu: "10m"
+          volumeMounts:
+            - mountPath: /home/steam/cs2-dedicated/
+              name: cs2-server-datadir
+              readOnly: true
+            - mountPath: /scripts
+              name: cs2-updater-script
+      serviceAccountName: cs2-updater
+      restartPolicy: Always
+      volumes:
+        - name: cs2-updater-script
+          configMap:
+            name: cs2-updater-script
+        - name: cs2-server-datadir
+          persistentVolumeClaim:
+            claimName: cs2-server
+        - name: cs2-pre-hook
+          configMap:
+            name: cs2-pre-hook
+            defaultMode: 0755
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: cs2-server
+  name: cs2-server
+  namespace: cs2-server
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: cs2-server
+  name: cs2-server
+  namespace: cs2-server
+spec:
+  ports:
+    - name: "server"
+      port: 27015
+      targetPort: 27015
+    - name: "server-udp"
+      port: 27015
+      protocol: UDP
+      targetPort: 27015
+    - name: "tv"
+      port: 27017
+      protocol: UDP
+      targetPort: 27017
+    - name: "27026"
+      port: 27016
+      protocol: UDP
+      targetPort: 27016
+  selector:
+    app: cs2-server
+  type: LoadBalancer
+
