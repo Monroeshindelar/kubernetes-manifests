@@ -46,37 +46,53 @@ data:
     trap 'rm -rf "$TMP_DIR"' EXIT
 
     echo "[pre.sh] Fetching latest Metamod:Source (dev branch)..."
-    MM_LATEST=$(curl -fsSL "https://alliedmods.net" || true)
-    if [ -n "$MM_LATEST" ]; then
-      MM_URL="https://alliedmods.net{MM_LATEST}"
+    MM_HOST="mms.alliedmods.net"
+    MM_DIR="mmsdrop/2.0"
+    MM_FILE=$(curl -fsSL "https://${MM_HOST}/${MM_DIR}/mmsource-latest-linux" || true)
+
+    if [[ "$MM_FILE" == mmsource-*-linux.tar.gz ]]; then
+      MM_URL="https://${MM_HOST}/${MM_DIR}/${MM_FILE}"
       echo "[pre.sh] Downloading $MM_URL"
       curl -fsSL "$MM_URL" -o "$TMP_DIR/metamod.tar.gz"
-      tar -xzf "$TMP_DIR/metamod.tar.gz" -C "$CSGO_DIR"
+      mkdir -p "$TMP_DIR/extract"
+      tar -xzf "$TMP_DIR/metamod.tar.gz" -C "$TMP_DIR/extract"
+      cp -rf --no-preserve=mode,ownership "$TMP_DIR/extract/." "$CSGO_DIR/"
+      rm -rf "$TMP_DIR/extract"
     else
-      echo "[pre.sh] WARNING: Could not resolve Metamod download URL."
+      echo "[pre.sh] WARNING: Could not resolve Metamod filename."
     fi
 
     echo "[pre.sh] Fetching latest CounterStrikeSharp (with runtime)..."
-    CSS_URL=$(curl -fsSL "https://github.com" \
-      | grep -oE 'https://github\.com/roflmuffin/CounterStrikeSharp/releases/download/[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' \
+    GH_API="https://github.com"
+    GH_REPO="repos/roflmuffin/CounterStrikeSharp/releases/latest"
+    CSS_URL=$(curl -fsSL "https://${GH_API}/${GH_REPO}" \
+      | grep -oE 'https://[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' \
 
       | head -n 1 || true)
 
     if [ -z "$CSS_URL" ]; then
-      CSS_URL=$(curl -fsSL "https://github.com/roflmuffin/CounterStrikeSharp/releases" \
-        | grep -oE 'https://github\.com/roflmuffin/CounterStrikeSharp/releases/download/[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' \
+      GH_WEB="github.com"
+      GH_REL="roflmuffin/CounterStrikeSharp/releases"
+      CSS_PATH=$(curl -fsSL "https://${GH_WEB}/${GH_REL}" \
+        | grep -oE '/roflmuffin/CounterStrikeSharp/releases/download/[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' \
 
         | head -n 1 || true)
+      if [ -n "$CSS_PATH" ]; then
+        CSS_URL="https://${GH_WEB}${CSS_PATH}"
+      fi
     fi
 
-    if [ -n "$CSS_URL" ]; then
+    if [[ "$CSS_URL" == https://*.zip ]]; then
       echo "[pre.sh] Downloading $CSS_URL"
       curl -fsSL "$CSS_URL" -o "$TMP_DIR/css.zip"
+      mkdir -p "$TMP_DIR/extract"
       if command -v unzip >/dev/null 2>&1; then
-        unzip -oq "$TMP_DIR/css.zip" -d "$CSGO_DIR"
+        unzip -oq "$TMP_DIR/css.zip" -d "$TMP_DIR/extract"
       else
-        python3 -m zipfile -e "$TMP_DIR/css.zip" "$CSGO_DIR"
+        python3 -m zipfile -e "$TMP_DIR/css.zip" "$TMP_DIR/extract"
       fi
+      cp -rf --no-preserve=mode,ownership "$TMP_DIR/extract/." "$CSGO_DIR/"
+      rm -rf "$TMP_DIR/extract"
     else
       echo "[pre.sh] WARNING: Could not resolve CounterStrikeSharp download URL."
     fi
@@ -84,7 +100,8 @@ data:
     if [ -f "$GAMEINFO" ]; then
       if ! grep -q "Game[[:space:]]*csgo/addons/metamod" "$GAMEINFO"; then
         echo "[pre.sh] Patching $GAMEINFO..."
-        sed -i '/Game_LowViolence[[:space:]]*csgo_lv/a \			Game	csgo/addons/metamod' "$GAMEINFO"
+        sed 's|Game_LowViolence[[:space:]]*csgo_lv|&\n\t\t\tGame\tcsgo/addons/metamod|' "$GAMEINFO" > "$TMP_DIR/gameinfo.gi"
+        cat "$TMP_DIR/gameinfo.gi" > "$GAMEINFO"
       else
         echo "[pre.sh] $GAMEINFO already contains Metamod SearchPath."
       fi
