@@ -66,8 +66,16 @@ data:
     GH_SUB="api"
     GH_DOM="github.com"
     GH_REPO="repos/roflmuffin/CounterStrikeSharp/releases/latest"
-    CSS_URL=$(curl -fsSL "https://${GH_SUB}.${GH_DOM}/${GH_REPO}" | grep -oE 'https://[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' | head -n 1 || true)
+    CSS_URL=$(curl -fsSL -H "User-Agent: cs2-server-updater" "https://${GH_SUB}.${GH_DOM}/${GH_REPO}" | grep -oE 'https://[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' | head -n 1 || true)
 
+    if [ -z "$CSS_URL" ]; then
+      GH_WEB="github.com"
+      GH_REL="roflmuffin/CounterStrikeSharp/releases/expanded_assets/latest"
+      CSS_PATH=$(curl -fsSL -H "User-Agent: Mozilla/5.0" "https://${GH_WEB}/${GH_REL}" | grep -oE '/roflmuffin/CounterStrikeSharp/releases/download/[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' | head -n 1 || true)
+      if [ -n "$CSS_PATH" ]; then
+        CSS_URL="https://${GH_WEB}${CSS_PATH}"
+      fi
+    fi
 
     if [ -z "$CSS_URL" ]; then
       GH_WEB="github.com"
