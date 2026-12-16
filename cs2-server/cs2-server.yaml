@@ -43,7 +43,7 @@ data:
     CSGO_DIR="/home/steam/cs2-dedicated/game/csgo"
     GAMEINFO="$CSGO_DIR/gameinfo.gi"
     TMP_DIR=$(mktemp -d)
-    trap 'rm -rf "$TMP_DIR"' EXIT
+    trap 'rm -rf "$TMP_DIR"; set +euo pipefail' EXIT
 
     echo "[pre.sh] Fetching latest Metamod:Source (dev branch)..."
     MM_HOST="mms.alliedmods.net"
@@ -100,6 +100,8 @@ data:
         echo "[pre.sh] $GAMEINFO already contains Metamod SearchPath."
       fi
     fi
+
+    set +euo pipefail
 ---
 apiVersion: apps/v1
 kind: Deployment
