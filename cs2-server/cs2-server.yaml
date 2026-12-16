@@ -29,7 +29,6 @@ data:
   TV_ENABLE: "0"
   TV_MAXRATE: "0"
   TV_PORT: "27017"
----
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -46,11 +45,9 @@ data:
     trap 'rm -rf "$TMP_DIR"' EXIT
 
     echo "[pre.sh] Fetching latest Metamod:Source (dev branch)..."
-    MM_URL=$(curl -fsSL "https://www.metamodsource.net/downloads.php?branch=dev" \
-      | grep -oE 'https://mms\.alliedmods\.net/mmsdrop/[^"]+linux\.tar\.gz' \
-      | head -n 1)
-
-    if [ -n "$MM_URL" ]; then
+    MM_LATEST=$(curl -fsSL "https://alliedmods.net" || true)
+    if [ -n "$MM_LATEST" ]; then
+      MM_URL="https://alliedmods.net{MM_LATEST}"
       echo "[pre.sh] Downloading $MM_URL"
       curl -fsSL "$MM_URL" -o "$TMP_DIR/metamod.tar.gz"
       tar -xzf "$TMP_DIR/metamod.tar.gz" -C "$CSGO_DIR"
@@ -61,12 +58,24 @@ data:
     echo "[pre.sh] Fetching latest CounterStrikeSharp (with runtime)..."
     CSS_URL=$(curl -fsSL "https://github.com" \
       | grep -oE 'https://github\.com/roflmuffin/CounterStrikeSharp/releases/download/[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' \
-      | head -n 1)
+
+      | head -n 1 || true)
+
+    if [ -z "$CSS_URL" ]; then
+      CSS_URL=$(curl -fsSL "https://github.com/roflmuffin/CounterStrikeSharp/releases" \
+        | grep -oE 'https://github\.com/roflmuffin/CounterStrikeSharp/releases/download/[^"]+counterstrikesharp-with-runtime-linux-[^"]+\.zip' \
+
+        | head -n 1 || true)
+    fi
 
     if [ -n "$CSS_URL" ]; then
       echo "[pre.sh] Downloading $CSS_URL"
       curl -fsSL "$CSS_URL" -o "$TMP_DIR/css.zip"
-      unzip -oq "$TMP_DIR/css.zip" -d "$CSGO_DIR"
+      if command -v unzip >/dev/null 2>&1; then
+        unzip -oq "$TMP_DIR/css.zip" -d "$CSGO_DIR"
+      else
+        python3 -m zipfile -e "$TMP_DIR/css.zip" "$CSGO_DIR"
+      fi
     else
       echo "[pre.sh] WARNING: Could not resolve CounterStrikeSharp download URL."
     fi
