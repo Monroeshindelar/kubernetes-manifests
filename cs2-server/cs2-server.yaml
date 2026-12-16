@@ -29,6 +29,7 @@ data:
   TV_ENABLE: "0"
   TV_MAXRATE: "0"
   TV_PORT: "27017"
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
