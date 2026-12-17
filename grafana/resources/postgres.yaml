@@ -1,0 +1,177 @@
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: grafana-postgres
+  name: grafana-postgres-cm
+  namespace: grafana
+data:
+  POSTGRES_DB: grafana
+  POSTGRES_USER: grafana
+  PGDATA: /var/lib/postgresql/data/pgdata
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  labels:
+    app: grafana-postgres-backup
+  name: grafana-postgres-backup
+  namespace: grafana
+spec:
+  schedule: "0 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: grafana-postgres-backup
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: postgres:17-trixie
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: PGHOST
+                  value: grafana-postgres
+                - name: PGUSER
+                  value: grafana
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: grafana-db-secret
+                      key: POSTGRES_PASSWORD
+              command:
+                - bash
+                - -c
+                - |
+                  set -euo pipefail
+                  b=/backup-root/grafana-postgres
+                  mkdir -p "$b"
+                  f="$b"/grafana-postgres-$(date +%F-%H%M).sql.gz
+                  pg_dumpall | gzip > "$f.tmp"
+                  mv "$f.tmp" "$f"
+                  find "$b" -name '*.sql.gz' -mtime +14 -delete
+              volumeMounts:
+                - name: backups
+                  mountPath: /backup-root
+          volumes:
+            - name: backups
+              nfs:
+                server: shaka.monroe.gg
+                path: /volume1/backup/postgres
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: grafana-postgres
+  name: grafana-postgres
+  namespace: grafana
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: grafana-postgres
+  template:
+    metadata:
+      labels:
+        app: grafana-postgres
+    spec:
+      securityContext:
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        runAsUser: 999
+        runAsGroup: 999
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 45
+      containers:
+        - name: postgres
+          image: postgres:17-trixie
+          imagePullPolicy: IfNotPresent
+          args:
+            - postgres
+          ports:
+            - containerPort: 5432
+              name: postgres
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: grafana-postgres-cm
+            - secretRef:
+                name: grafana-db-secret
+          volumeMounts:
+            - mountPath: /var/lib/postgresql/data
+              name: data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "grafana", "-d", "grafana"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "grafana", "-d", "grafana"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: grafana-postgres
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: grafana-postgres
+    recurring-job.longhorn.io/source: enabled
+    recurring-job.longhorn.io/daily-backup: enabled
+  name: grafana-postgres
+  namespace: grafana
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 15Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: grafana-postgres
+  name: grafana-postgres
+  namespace: grafana
+spec:
+  type: ClusterIP
+  selector:
+    app: grafana-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
