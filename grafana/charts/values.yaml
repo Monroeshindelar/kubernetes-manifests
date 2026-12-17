@@ -16,7 +16,7 @@ testFramework:
 # Grafana configuration
 grafana.ini:
   server:
-    root_url: https://monroe.gg
+    root_url: https://grafana.monroe.gg
   database:
     type: postgres
     host: grafana-postgres:5432
