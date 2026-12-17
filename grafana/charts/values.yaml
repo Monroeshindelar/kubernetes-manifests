@@ -65,6 +65,9 @@ extraInitContainers:
       runAsGroup: 100
       allowPrivilegeEscalation: false
 
+envFromSecrets:
+  - name: grafana-oauth-secret
+
 envValueFrom:
   GF_DATABASE_PASSWORD:
     secretKeyRef:
