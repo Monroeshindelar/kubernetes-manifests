@@ -47,3 +47,26 @@ extraObjects:
             - name: '{{ include "grafana.fullname" . }}'
               port: 80
       tls: {}
+
+extraInitContainers:
+  - name: wait-for-postgres
+    image: postgres:17-trixie
+    imagePullPolicy: IfNotPresent
+    command:
+      - sh
+      - -c
+      - |
+        until pg_isready -h grafana-postgres -p 5432 -U grafana -d grafana; do
+          echo "Waiting for grafana-postgres to become ready..."
+          sleep 2
+        done
+    securityContext:
+      runAsUser: 1027
+      runAsGroup: 100
+      allowPrivilegeEscalation: false
+
+envValueFrom:
+  GF_DATABASE_PASSWORD:
+    secretKeyRef:
+      name: grafana-db-secret
+      key: POSTGRES_PASSWORD
