@@ -1,0 +1,119 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: bazarr
+  name: bazarr-cm
+  namespace: servarr
+data:
+  PUID: "1024"
+  PGID: "1000"
+  TZ: America/Los_Angeles
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: bazarr
+  name: bazarr
+  namespace: servarr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bazarr
+  template:
+    metadata:
+      labels:
+        app: bazarr
+    spec:
+      tolerations:
+        - key: "node.kubernetes.io/not-ready"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+        - key: "node.kubernetes.io/unreachable"
+          operator: "Exists"
+          effect: "NoExecute"
+          tolerationSeconds: 15
+      containers:
+      - envFrom:
+        - configMapRef:
+            name: bazarr-cm
+        image: lscr.io/linuxserver/bazarr:latest
+        imagePullPolicy: Always
+        name: bazarr
+        ports:
+        - containerPort: 6767
+          protocol: TCP
+        volumeMounts:
+        - mountPath: /config
+          name: bazarr-config
+        - mountPath: /data
+          name: media
+      volumes:
+        - persistentVolumeClaim:
+            claimName: bazarr
+          name: bazarr-config
+        - name: media
+          nfs:
+            server: punkrecords.monroe.gg
+            path: /volume1/media
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: bazarr
+  namespace: servarr
+  labels:
+    app.kubernetes.io/instance: traefik-networking
+    app.kubernetes.io/name: traefik
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`bazarr.monroe.gg`)
+      priority: 10
+      services:
+        - name: bazarr
+          port: 6767
+    - kind: Rule
+      match: Host(`bazarr.monroeshindelar.com`)
+      priority: 10
+      services:
+        - name: bazarr
+          port: 6767
+  tls: {}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: bazarr
+  name: bazarr
+  namespace: servarr
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: bazarr
+  name: bazarr
+  namespace: servarr
+spec:
+  ports:
+    - name: "web"
+      port: 6767
+      targetPort: 6767
+  selector:
+    app: bazarr
+  type: ClusterIP
