@@ -168,7 +168,7 @@ metadata:
   name: grafana-postgres
   namespace: grafana
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: grafana-postgres
   ports:
